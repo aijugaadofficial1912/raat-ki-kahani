@@ -81,7 +81,12 @@ shots = [
     card(["Tumhare andar."], 4.5),
     card(["[ khidki — bahar khali ]"], 4.0),
 ]
-video = concatenate_videoclips(shots).subclip(0, total)
+base_video = concatenate_videoclips(shots)
+if base_video.duration < total:
+    extra = card([" "], total - base_video.duration)
+    video = concatenate_videoclips([base_video, extra])
+else:
+    video = base_video.subclip(0, total)
 vo = AudioFileClip(str(vo_path)).set_start(1.0)
 mus = AudioFileClip(str(drone_path)).volumex(0.35)
 final = video.set_audio(CompositeAudioClip([vo, mus]))
