@@ -1,1 +1,102 @@
-
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Raat Ki Kahani</title>
+<style>
+body{font-family:system-ui;background:#0a0c10;color:#e6e8ee;margin:0;padding:24px}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:#8891a5;font-size:13px;margin-bottom:24px}
+.card{background:#141821;border:1px solid #232838;border-radius:12px;padding:16px;margin-bottom:16px}
+.row{display:flex;gap:16px;flex-wrap:wrap}
+iframe{width:280px;height:500px;border:0;border-radius:8px;background:#000}
+.meta{flex:1;min-width:260px}
+.meta h3{margin:0 0 8px;font-size:16px}
+.meta p{font-size:13px;color:#a7b0c4;margin:4px 0;line-height:1.5}
+.tag{display:inline-block;background:#1d2330;color:#8ea2c7;font-size:11px;padding:2px 8px;border-radius:6px;margin-right:4px}
+.btn{border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;font-size:13px}
+.approve{background:#22c55e;color:#001b0b}
+.login{background:#141821;border:1px solid #232838;border-radius:12px;padding:16px;margin-bottom:16px}
+input{width:100%;background:#0a0c10;border:1px solid #232838;color:#e6e8ee;padding:10px;border-radius:8px;font-family:monospace;font-size:12px}
+</style>
+</head>
+<body>
+<h1>Raat Ki Kahani</h1>
+<div class="sub">Pending approvals — click Approve to publish</div>
+<div class="login" id="loginBox">
+  <b>GitHub token (browser-only)</b>
+  <p style="font-size:12px;color:#8891a5">Fine-grained PAT with actions: write on aijugaadofficial1912/raat-ki-kahani</p>
+  <input id="pat" placeholder="github_pat_...">
+  <button class="btn approve" style="margin-top:10px" onclick="savePat()">Save</button>
+</div>
+<div id="list"></div>
+<script>
+const OWNER = "aijugaadofficial1912";
+const REPO = "raat-ki-kahani";
+const RAW = `https://raw.githubusercontent.com/${OWNER}/${REPO}/main/pending.json`;
+let pat = localStorage.getItem("gh_pat") || "";
+function savePat() {
+  pat = document.getElementById("pat").value.trim();
+  localStorage.setItem("gh_pat", pat);
+  document.getElementById("loginBox").style.display = "none";
+}
+if (pat) document.getElementById("loginBox").style.display = "none";
+async function load() {
+  const r = await fetch(RAW + "?t=" + Date.now());
+  const data = await r.json();
+  const list = document.getElementById("list");
+  list.innerHTML = "";
+  const pending = data.episodes.filter(e => e.status === "pending");
+  if (!pending.length) {
+    list.innerHTML = "<div class='card'>No pending episodes.</div>";
+    return;
+  }
+  for (const ep of pending) {
+    const c = document.createElement("div");
+    c.className = "card";
+    c.innerHTML = `
+      <div class="row">
+        <iframe src="https://drive.google.com/file/d/${ep.drive_video_id}/preview" allow="autoplay"></iframe>
+        <div class="meta">
+          <h3>${ep.title}</h3>
+          <p><b>Caption:</b> ${ep.caption}</p>
+          <p><b>Description:</b> ${ep.description}</p>
+          <p>${ep.hashtags.split(" ").map(h => `<span class="tag">${h}</span>`).join("")}</p>
+          <p style="font-size:12px;color:#6f7a90">${ep.duration_sec}s · ${ep.id}</p>
+          <button class="btn approve" onclick="approve('${ep.id}', this)">Approve &amp; Publish</button>
+        </div>
+      </div>`;
+    list.appendChild(c);
+  }
+}
+async function approve(id, btn) {
+  if (!pat) { alert("Save PAT first"); return; }
+  btn.disabled = true;
+  btn.textContent = "Triggering…";
+  const r = await fetch(
+    `https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/publish.yml/dispatches`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${pat}`,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ ref: "main", inputs: { episode_id: id } }),
+    }
+  );
+  if (r.status === 204) {
+    btn.textContent = "Queued ✓";
+    setTimeout(load, 4000);
+  } else {
+    btn.disabled = false;
+    btn.textContent = "Approve & Publish";
+    alert("Failed: " + r.status);
+  }
+}
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>
